@@ -256,7 +256,7 @@
     "note": "model returned non-JSON (HTTP 200, text/plain, final URL https://models.github.ai/inference/chat/completions, redirected false): OK\r\n"
   },
   "sourceErrors": [],
-  "generatedAt": "2026-12-02T04:41:36.453Z",
+  "generatedAt": "2026-12-03T04:46:05.586Z",
   "raw": {
     "fomc": {
       "rate_ranges": [
