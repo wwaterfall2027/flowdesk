@@ -2,12 +2,13 @@ name: FlowDesk daily brief
 
 on:
   schedule:
-    - cron: '30 2 * * *'   # 02:30 UTC daily, after US ETF flow data for the prior day is out
-  workflow_dispatch: {}
+    # Todos los días a las 02:30 UTC.
+    - cron: '30 2 * * *'
+  workflow_dispatch:
 
 permissions:
-  contents: write   # commit the new brief to docs/
-  models: read      # GitHub Models for the optional AI-written summary
+  contents: write
+  models: read
 
 concurrency:
   group: flowdesk-daily
@@ -15,29 +16,49 @@ concurrency:
 
 jobs:
   brief:
+    name: Generate and publish brief
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: Test the signal engine
+      - name: Test signal engine
+        timeout-minutes: 3
         run: node tests/run-node.mjs
 
-      - name: Run the agent
+      - name: Generate daily brief
+        timeout-minutes: 8
         env:
           SOSOVALUE_API_KEY: ${{ secrets.SOSOVALUE_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node agent/run.mjs
 
-      - name: Commit the brief
+      - name: Commit and push updated brief
+        timeout-minutes: 2
         run: |
+          set -euo pipefail
+
+          git add -- docs/data docs/feed.xml
+
+          if git diff --cached --quiet; then
+            echo "No changes to publish."
+            exit 0
+          fi
+
           git config user.name "flowdesk-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data docs/feed.xml
-          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
-          git commit -m "Daily brief $(date -u +%Y-%m-%d)"
+
+          brief_date="$(date -u +%F)"
+          git commit -m "Daily brief ${brief_date}"
           git push
