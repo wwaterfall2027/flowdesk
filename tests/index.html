@@ -1,12 +1,82 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FlowDesk tests</title>
-<style>body{font:14px/1.5 system-ui,sans-serif;margin:24px;background:#fff;color:#111}.ok{color:#0a7a3d}.bad{color:#b42318}</style></head>
-<body><h1>FlowDesk signal tests</h1><p id="sum">Running…</p><ul id="list"></ul>
-<script type="module">
-  import { run } from './signals.test.js';
-  const r = run(); const pass = r.filter((x) => x.ok).length;
-  document.getElementById('sum').textContent = `${pass}/${r.length} passing`;
-  document.getElementById('list').innerHTML = r.map((x) => `<li class="${x.ok ? 'ok' : 'bad'}">${x.ok ? '✓' : '✗'} ${x.name}${x.ok ? '' : ' — ' + x.err}</li>`).join('');
-  window.__results = r; document.body.dataset.done = '1';
-</script></body></html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlowDesk tests</title>
+  <style>
+    body {
+      margin: 24px;
+      background: #fff;
+      color: #111;
+      font: 14px/1.5 system-ui, sans-serif;
+    }
+
+    li { overflow-wrap: anywhere; }
+    .ok { color: #0a7a3d; }
+    .bad { color: #b42318; }
+  </style>
+</head>
+<body>
+  <h1>FlowDesk signal tests</h1>
+  <p id="sum" role="status">Running…</p>
+  <ul id="list"></ul>
+  <noscript><p>Enable JavaScript to run the tests.</p></noscript>
+
+  <script type="module">
+    const summary = document.getElementById('sum');
+    const list = document.getElementById('list');
+
+    function showResults(results) {
+      const items = document.createDocumentFragment();
+
+      for (const result of results) {
+        const item = document.createElement('li');
+        item.className = result.ok ? 'ok' : 'bad';
+        item.textContent = result.ok
+          ? `✓ ${result.name}`
+          : `✗ ${result.name} — ${result.err ?? 'No error details provided.'}`;
+        items.append(item);
+      }
+
+      list.replaceChildren(items);
+    }
+
+    let results = [];
+
+    try {
+      const { run } = await import('./signals.test.js');
+      const outcome = await run();
+
+      if (!Array.isArray(outcome) || outcome.length === 0) {
+        throw new Error('The test runner returned no test results.');
+      }
+
+      for (const result of outcome) {
+        if (typeof result?.ok !== 'boolean' || typeof result.name !== 'string') {
+          throw new Error('The test runner returned an invalid result.');
+        }
+      }
+
+      results = outcome;
+      const passed = results.filter((result) => result.ok).length;
+      summary.textContent = `${passed}/${results.length} passing`;
+      summary.className = passed === results.length ? 'ok' : 'bad';
+      showResults(results);
+    } catch (error) {
+      results = [{
+        ok: false,
+        name: 'Test runner',
+        err: error instanceof Error ? error.message : String(error),
+      }];
+
+      summary.textContent = 'Could not complete the test run.';
+      summary.className = 'bad';
+      showResults(results);
+    } finally {
+      window.__results = results;
+      document.body.dataset.done = '1';
+    }
+  </script>
+</body>
+</html>
