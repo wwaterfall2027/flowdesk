@@ -6,19 +6,22 @@ on:
     - cron: '30 2 * * *'
   workflow_dispatch:
 
-permissions:
-  contents: write
-  models: read
+permissions: {}
 
 concurrency:
-  group: flowdesk-daily
+  group: flowdesk-daily-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   brief:
     name: Generate and publish brief
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
+    permissions:
+      contents: write
+      models: read
 
     defaults:
       run:
@@ -40,8 +43,9 @@ jobs:
       - name: Generate daily brief
         timeout-minutes: 8
         env:
+          FLOWDESK_REQUIRE_LIVE: '1'
           SOSOVALUE_API_KEY: ${{ secrets.SOSOVALUE_API_KEY }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: node agent/run.mjs
 
       - name: Commit and push updated brief
@@ -56,9 +60,9 @@ jobs:
             exit 0
           fi
 
-          git config user.name "flowdesk-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           brief_date="$(date -u +%F)"
           git commit -m "Daily brief ${brief_date}"
-          git push
+          git push origin HEAD:refs/heads/main
